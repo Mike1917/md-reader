@@ -3,50 +3,66 @@
 <meta charset="utf-8">
 <title>MD Reader</title>
 <style>
-:root{color-scheme:light}
-body{margin:0;background:#fff;color:#222;font:16px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+:root{color-scheme:light;--bg:#fff;--fg:#222;--mut:#57606a;--bd:#d0d7de;--soft:#f6f8fa;--soft2:#fafbfc;--code:#f3f4f6;--link:#2563eb;--bar:rgba(255,255,255,.92);--w:980px}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1b1f24;--fg:#d7dde3;--mut:#9aa4af;--bd:#3a424c;--soft:#22272e;--soft2:#1f242a;--code:#2a313a;--link:#589bff;--bar:rgba(27,31,36,.92)}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
 body.dragging{outline:3px dashed #3b82f6;outline-offset:-12px}
 #pick{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;gap:12px;color:#888;font-size:18px}
 #pick label{color:#3b82f6;cursor:pointer;text-decoration:underline}
-#out{max-width:980px;margin:0 auto;padding:32px 24px 80px}
+#out{max-width:var(--w);margin:0 auto;padding:32px 24px 80px}
 #out:empty{display:none}
 h1,h2{line-height:1.25}
-a{color:#2563eb}
-code{background:#f3f4f6;padding:.1em .35em;border-radius:4px;font-size:.9em}
-pre{background:#f6f8fa;padding:14px 16px;border-radius:8px;overflow:auto}
+a{color:var(--link)}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font-size:.9em}
+pre{background:var(--soft);padding:14px 16px;border-radius:8px;overflow:auto}
 pre code{background:none;padding:0}
 .tw{overflow-x:auto;margin:1em 0}
 table{width:max-content;min-width:100%;border-collapse:collapse;font-size:.95em}
-th,td{border:1px solid #d0d7de;padding:8px 12px;text-align:left;vertical-align:top}
-th{background:#f6f8fa}
-tr:nth-child(even) td{background:#fafbfc}
-blockquote{margin:1em 0;padding:0 1em;border-left:4px solid #d0d7de;color:#57606a}
+th,td{border:1px solid var(--bd);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+tr:nth-child(even) td{background:var(--soft2)}
+blockquote{margin:1em 0;padding:0 1em;border-left:4px solid var(--bd);color:var(--mut)}
 img{max-width:100%}
 .mermaid{text-align:center;margin:1em 0;overflow-x:auto}
-.err{color:#b91c1c;white-space:pre-wrap;font:13px/1.5 ui-monospace,monospace}
-#bar{position:fixed;top:0;right:0;display:flex;gap:6px;padding:8px;z-index:9;background:rgba(255,255,255,.92);border-bottom-left-radius:8px}
-#bar button{font:13px/1 sans-serif;padding:6px 10px;border:1px solid #d0d7de;border-radius:6px;background:#fff;color:#333;cursor:pointer}
-#bar button:hover{background:#f3f4f6}
-#toc{position:fixed;top:0;left:0;bottom:0;width:240px;overflow:auto;padding:56px 14px 30px;border-right:1px solid #e5e7eb;font-size:14px;line-height:1.5;background:#fff;display:none}
-#toc a{display:block;color:#444;text-decoration:none;padding:2px 0}
-#toc a:hover{color:#2563eb}
-#toc a.l2{padding-left:12px}#toc a.l3{padding-left:26px;font-size:13px}#toc a.l4{padding-left:40px;font-size:13px;color:#666}
+.err{color:#e5534b;white-space:pre-wrap;font:13px/1.5 ui-monospace,monospace}
+#bar{position:fixed;top:0;right:0;display:flex;gap:6px;padding:8px;z-index:9;background:var(--bar);border-bottom-left-radius:8px}
+#bar button{font:13px/1 sans-serif;padding:6px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer}
+#bar button:hover{background:var(--soft)}
+#wbox{display:flex;align-items:center;gap:4px;font:12px sans-serif;padding:0 6px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg)}
+#w{width:80px;accent-color:var(--link)}
+#wv{min-width:2.4em;text-align:right}
+#toc{position:fixed;top:0;left:0;bottom:0;width:240px;overflow:auto;padding:56px 14px 30px;border-right:1px solid var(--bd);font-size:14px;line-height:1.5;background:var(--bg);display:none}
+#toc a{display:block;color:var(--fg);opacity:.8;text-decoration:none;padding:2px 0}
+#toc a:hover{color:var(--link);opacity:1}
+#toc a.l2{padding-left:12px}#toc a.l3{padding-left:26px;font-size:13px}#toc a.l4{padding-left:40px;font-size:13px;opacity:.65}
 body.toc #toc{display:block}
-body.toc #out{margin-left:250px}
-#ed{display:none;position:fixed;top:0;left:0;width:50%;height:100vh;box-sizing:border-box;border:0;border-right:1px solid #e5e7eb;outline:0;padding:52px 20px 20px;resize:none;font:14px/1.6 ui-monospace,Consolas,monospace;color:#222;background:#fff}
-body.edit #ed{display:block}
+body.toc{padding-left:240px}
+body.edit{padding-left:0}
+#edwrap{display:none;position:fixed;top:0;left:0;width:50%;height:100vh;border-right:1px solid var(--bd);background:var(--bg);overflow:hidden}
+body.edit #edwrap{display:block}
+#hl{position:absolute;left:0;top:0;width:100%;box-sizing:border-box;height:100%;margin:0;padding:52px 20px 20px;border-radius:0;background:transparent;font:14px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;overflow-y:scroll;scrollbar-width:none;color:var(--fg);pointer-events:none}
+#hl::-webkit-scrollbar{display:none}
+#ed{position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;border:0;outline:0;resize:none;padding:52px 20px 20px;font:14px/1.6 ui-monospace,Consolas,monospace;color:transparent;background:transparent;caret-color:var(--fg);white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;overflow-y:scroll}
+#ed::selection{background:rgba(88,155,255,.35)}
 body.edit #out{position:fixed;top:0;left:50%;right:0;height:100vh;overflow:auto;max-width:none;margin:0;padding:20px}
 body.edit #toc{display:none}
-body.edit #bar{display:flex}
+#hl .h{color:var(--link);font-weight:700}
+#hl .b{font-weight:700}
+#hl .i{font-style:italic}
+#hl .c{color:#b45309}
+#hl .l{color:var(--link)}
+#hl .q{color:var(--mut)}
+#hl .m{color:#c2410c}
+#hl .f{color:var(--mut);font-style:italic}
 #msg{display:none;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;max-width:80vw;z-index:10}
 </style>
 <body>
 <div id="msg"></div>
 <nav id="toc"></nav>
-<div id="bar"><button id="bToc">目录</button><button id="bEdit">编辑</button><button id="bView">预览</button><button id="bSave">保存</button></div>
+<div id="bar"><button id="bToc">目录</button><button id="bEdit">编辑</button><button id="bView">预览</button><button id="bSave">保存</button><label id="wbox">宽<input id="w" type="range" min="600" max="2000" step="20"><span id="wv">980</span></label></div>
 <div id="pick">把 .md 文件拖到这里，或 <label>选文件<input type="file" accept=".md,.markdown,.txt,text/markdown" hidden></label></div>
 <article id="out"></article>
-<textarea id="ed" spellcheck="false"></textarea>
+<div id="edwrap"><pre id="hl" aria-hidden="true"></pre><textarea id="ed" spellcheck="false"></textarea></div>
 
 <script>
 /**
@@ -3760,7 +3776,8 @@ globalThis["mermaid"] = globalThis.__esbuild_esm_mermaid_nm["mermaid"].default;
 
 </script>
 <script>
-mermaid.initialize({startOnLoad:false,securityLevel:'loose'});
+const DARK=matchMedia('(prefers-color-scheme:dark)').matches;
+mermaid.initialize({startOnLoad:false,securityLevel:'loose',theme:DARK?'dark':'default'});
 let SRC='',FNAME='md.md',RID=0,ANCH=[[0,0]],lastO=-1,lastE=-1;
 
 function readFile(f){FNAME=f.name;const r=new FileReader();r.onload=()=>render(r.result);r.readAsText(f,'utf-8');}
@@ -3846,11 +3863,40 @@ async function render(src,opts){
 }
 
 const ed=document.getElementById('ed');
+const hl=document.getElementById('hl');
+const wr=document.getElementById('w'),wv=document.getElementById('wv');
+function setW(v){v=Math.max(600,Math.min(2000,+v||980));document.documentElement.style.setProperty('--w',v+'px');wv.textContent=v;wr.value=v;try{localStorage.setItem('mdreader:width',v);}catch(e){}}
+wr.oninput=()=>setW(wr.value);
+setW(localStorage.getItem('mdreader:width')||980);
+
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function inl(t){
+  return t.replace(/`[^`]*`/g,m=>'<span class=c>'+m+'</span>')
+          .replace(/\*\*[^*]+\*\*/g,m=>'<span class=b>'+m+'</span>')
+          .replace(/\[[^\]]*\]\([^)]*\)/g,m=>'<span class=l>'+m+'</span>');
+}
+function hlSrc(src){
+  let fence=false;
+  return src.split('\n').map(l=>{
+    const e=esc(l);
+    if(/^\s*(```|~~~)/.test(l)){fence=!fence;return '<span class=f>'+e+'</span>';}
+    if(fence)return '<span class=f>'+e+'</span>';
+    let x=inl(e);
+    if(/^#{1,6}\s/.test(l))return '<span class=h>'+x+'</span>';
+    if(/^\s*&gt;/.test(e))return '<span class=q>'+x+'</span>';
+    if(/^\s*([-*+]|\d+\.)\s/.test(l))return x.replace(/^(\s*)([-*+]|\d+\.)/,'$1<span class=m>$2</span>');
+    return x;
+  }).join('\n')+'\n';
+}
+function hlPaint(){hl.innerHTML=hlSrc(ed.value);hl.scrollTop=ed.scrollTop;}
+function hlFit(){hl.style.paddingRight=(20+(ed.offsetWidth-ed.clientWidth))+'px';}
+
 document.getElementById('bToc').onclick=()=>document.body.classList.toggle('toc');
 document.getElementById('bEdit').onclick=()=>{
   const m=document.documentElement.scrollHeight-innerHeight;
   const f=m>0?scrollY/m:0;
   ed.value=SRC;document.body.classList.add('edit');
+  hlFit();hlPaint();
   buildAnchors();
   ed.focus();
   const out=document.getElementById('out');
@@ -3869,11 +3915,13 @@ document.getElementById('bView').onclick=()=>{
 document.getElementById('bSave').onclick=()=>{const v=editing()?ed.value:SRC;const b=new Blob([v],{type:'text/markdown'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=FNAME;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
 
 let tm=0;
-ed.addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>render(ed.value,{keepEdit:true}),300);});
+ed.addEventListener('input',()=>{hlPaint();clearTimeout(tm);tm=setTimeout(()=>render(ed.value,{keepEdit:true}),300);});
+addEventListener('resize',()=>{if(editing()){hlFit();hlPaint();}});
 
 /* 双向滚动同步：记录程序设置的目标值，忽略它自己触发的回声事件 */
 ed.addEventListener('scroll',()=>{
   if(!editing())return;
+  hl.scrollTop=ed.scrollTop;
   if(lastE>=0&&Math.abs(ed.scrollTop-lastE)<1){lastE=-1;return;}
   lastE=-1;toOut();
 });
