@@ -24,7 +24,7 @@ blockquote{margin:1em 0;padding:0 1em;border-left:4px solid #d0d7de;color:#57606
 img{max-width:100%}
 .mermaid{text-align:center;margin:1em 0;overflow-x:auto}
 .err{color:#b91c1c;white-space:pre-wrap;font:13px/1.5 ui-monospace,monospace}
-#bar{position:fixed;top:0;right:0;display:flex;gap:6px;padding:8px;z-index:9}
+#bar{position:fixed;top:0;right:0;display:flex;gap:6px;padding:8px;z-index:9;background:rgba(255,255,255,.92);border-bottom-left-radius:8px}
 #bar button{font:13px/1 sans-serif;padding:6px 10px;border:1px solid #d0d7de;border-radius:6px;background:#fff;color:#333;cursor:pointer}
 #bar button:hover{background:#f3f4f6}
 #toc{position:fixed;top:0;left:0;bottom:0;width:240px;overflow:auto;padding:56px 14px 30px;border-right:1px solid #e5e7eb;font-size:14px;line-height:1.5;background:#fff;display:none}
@@ -3761,13 +3761,16 @@ globalThis["mermaid"] = globalThis.__esbuild_esm_mermaid_nm["mermaid"].default;
 </script>
 <script>
 mermaid.initialize({startOnLoad:false,securityLevel:'loose'});
-let SRC='',FNAME='md.md',RID=0;
+let SRC='',FNAME='md.md',RID=0,ANCH=[[0,0]],lastO=-1,lastE=-1;
 
 function readFile(f){FNAME=f.name;const r=new FileReader();r.onload=()=>render(r.result);r.readAsText(f,'utf-8');}
 
 function posKey(){return 'mdreader:'+(FNAME||'untitled');}
-function savePos(){if(document.body.classList.contains('edit'))return;try{const m=document.documentElement.scrollHeight-innerHeight;localStorage.setItem(posKey(),JSON.stringify({r:m>0?scrollY/m:0,t:Date.now()}));}catch(e){}}
+function savePos(){if(editing())return;try{const m=document.documentElement.scrollHeight-innerHeight;localStorage.setItem(posKey(),JSON.stringify({r:m>0?scrollY/m:0,t:Date.now()}));}catch(e){}}
 function restorePos(){try{const o=JSON.parse(localStorage.getItem(posKey())||'null');if(!o)return;const m=document.documentElement.scrollHeight-innerHeight;if(m>0)scrollTo(0,Math.round(o.r*m));}catch(e){}}
+
+function editing(){return document.body.classList.contains('edit');}
+function clamp(v,m){return Math.max(0,Math.min(v,m));}
 
 function buildToc(out){
   const toc=document.getElementById('toc');toc.innerHTML='';
@@ -3777,6 +3780,36 @@ function buildToc(out){
   });
   document.body.classList.toggle('toc',toc.children.length>0);
 }
+
+/* 源码行号 <-> 预览位置：以各级标题为锚点做分段线性映射 */
+function buildAnchors(){
+  const out=document.getElementById('out');
+  const lines=ed.value.split('\n');
+  let fence=false;const src=[];
+  for(let i=0;i<lines.length;i++){
+    const l=lines[i].trim();
+    if(/^(```|~~~)/.test(l)){fence=!fence;continue;}
+    if(!fence&&/^#{1,4}\s/.test(lines[i]))src.push(i);
+  }
+  const hs=[...out.querySelectorAll('h1,h2,h3,h4')];
+  const n=Math.min(src.length,hs.length);
+  const sMax=Math.max(ed.scrollHeight-ed.clientHeight,1), oMax=Math.max(out.scrollHeight-out.clientHeight,1);
+  const tl=Math.max(lines.length,1);
+  const oTop=out.getBoundingClientRect().top-out.scrollTop;
+  const A=[[0,0]];
+  for(let k=0;k<n;k++)A.push([Math.min(src[k]/tl*ed.scrollHeight,sMax),Math.min(hs[k].getBoundingClientRect().top-oTop,oMax)]);
+  A.push([sMax,oMax]);
+  ANCH=A;
+}
+function mapY(y,from,to){
+  const A=ANCH;if(A.length<2)return 0;
+  let k=0;while(k<A.length-2&&A[k+1][from]<=y)k++;
+  const p=A[k],q=A[k+1],d=q[from]-p[from];
+  const t=d>0?clamp((y-p[from])/d,1):0;
+  return p[to]+t*(q[to]-p[to]);
+}
+function toOut(){const out=document.getElementById('out');const v=clamp(mapY(ed.scrollTop,0,1),Math.max(out.scrollHeight-out.clientHeight,0));out.scrollTop=v;lastO=v;}
+function toEd(){const out=document.getElementById('out');const v=clamp(mapY(out.scrollTop,1,0),Math.max(ed.scrollHeight-ed.clientHeight,0));ed.scrollTop=v;lastE=v;}
 
 const SVG_CACHE=new Map();
 async function renderMermaid(scope){
@@ -3807,18 +3840,59 @@ async function render(src,opts){
   buildToc(out);
   await renderMermaid(out);
   if(my!==RID)return;
-  if(opts.keepEdit)return;
+  if(opts.keepEdit){buildAnchors();toOut();return;}
+  if(opts.skipRestore)return;
   restorePos();
 }
 
 const ed=document.getElementById('ed');
 document.getElementById('bToc').onclick=()=>document.body.classList.toggle('toc');
-document.getElementById('bEdit').onclick=()=>{ed.value=SRC;document.body.classList.add('edit');ed.focus();};
-document.getElementById('bView').onclick=()=>{document.body.classList.remove('edit');render(ed.value);};
-document.getElementById('bSave').onclick=()=>{const v=document.getElementById('ed').style.display==='block'?ed.value:SRC;const b=new Blob([v],{type:'text/markdown'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=FNAME;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+document.getElementById('bEdit').onclick=()=>{
+  const m=document.documentElement.scrollHeight-innerHeight;
+  const f=m>0?scrollY/m:0;
+  ed.value=SRC;document.body.classList.add('edit');
+  buildAnchors();
+  ed.focus();
+  const out=document.getElementById('out');
+  out.scrollTop=f*Math.max(out.scrollHeight-out.clientHeight,0);
+  toEd();
+};
+document.getElementById('bView').onclick=()=>{
+  const out=document.getElementById('out');
+  const oMax=Math.max(out.scrollHeight-out.clientHeight,1);
+  const f=out.scrollTop/oMax;
+  document.body.classList.remove('edit');
+  render(ed.value,{skipRestore:true}).then(()=>{
+    scrollTo(0,f*Math.max(document.documentElement.scrollHeight-innerHeight,0));
+  });
+};
+document.getElementById('bSave').onclick=()=>{const v=editing()?ed.value:SRC;const b=new Blob([v],{type:'text/markdown'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=FNAME;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
 
 let tm=0;
 ed.addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>render(ed.value,{keepEdit:true}),300);});
+
+/* 双向滚动同步：记录程序设置的目标值，忽略它自己触发的回声事件 */
+ed.addEventListener('scroll',()=>{
+  if(!editing())return;
+  if(lastE>=0&&Math.abs(ed.scrollTop-lastE)<1){lastE=-1;return;}
+  lastE=-1;toOut();
+});
+document.getElementById('out').addEventListener('scroll',()=>{
+  if(!editing())return;
+  if(lastO>=0&&Math.abs(out.scrollTop-lastO)<1){lastO=-1;return;}
+  lastO=-1;toEd();
+});
+/* 光标移动时预览跟到对应行 */
+function cursorToPreview(){
+  if(!editing())return;
+  const lines=ed.value.split('\n');
+  const ln=ed.value.slice(0,ed.selectionStart).split('\n').length-1;
+  const y=ln/Math.max(lines.length,1)*ed.scrollHeight;
+  out.scrollTop=clamp(mapY(y,0,1),Math.max(out.scrollHeight-out.clientHeight,0));
+  lastO=out.scrollTop;
+}
+ed.addEventListener('click',cursorToPreview);
+ed.addEventListener('keyup',e=>{if(/^(Arrow|Page|Home|End)/.test(e.key))cursorToPreview();});
 
 document.querySelector('input[type=file]').addEventListener('change',e=>{if(e.target.files[0])readFile(e.target.files[0]);});
 ['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='copy';document.body.classList.add('dragging');}));
