@@ -24,12 +24,29 @@ blockquote{margin:1em 0;padding:0 1em;border-left:4px solid #d0d7de;color:#57606
 img{max-width:100%}
 .mermaid{text-align:center;margin:1em 0;overflow-x:auto}
 .err{color:#b91c1c;white-space:pre-wrap;font:13px/1.5 ui-monospace,monospace}
+#bar{position:fixed;top:0;right:0;display:flex;gap:6px;padding:8px;z-index:9}
+#bar button{font:13px/1 sans-serif;padding:6px 10px;border:1px solid #d0d7de;border-radius:6px;background:#fff;color:#333;cursor:pointer}
+#bar button:hover{background:#f3f4f6}
+#toc{position:fixed;top:0;left:0;bottom:0;width:240px;overflow:auto;padding:56px 14px 30px;border-right:1px solid #e5e7eb;font-size:14px;line-height:1.5;background:#fff;display:none}
+#toc a{display:block;color:#444;text-decoration:none;padding:2px 0}
+#toc a:hover{color:#2563eb}
+#toc a.l2{padding-left:12px}#toc a.l3{padding-left:26px;font-size:13px}#toc a.l4{padding-left:40px;font-size:13px;color:#666}
+body.toc #toc{display:block}
+body.toc #out{margin-left:250px}
+#ed{display:none;position:fixed;top:0;left:0;width:50%;height:100vh;box-sizing:border-box;border:0;border-right:1px solid #e5e7eb;outline:0;padding:52px 20px 20px;resize:none;font:14px/1.6 ui-monospace,Consolas,monospace;color:#222;background:#fff}
+body.edit #ed{display:block}
+body.edit #out{position:fixed;top:0;left:50%;right:0;height:100vh;overflow:auto;max-width:none;margin:0;padding:20px}
+body.edit #toc{display:none}
+body.edit #bar{display:flex}
 #msg{display:none;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;max-width:80vw;z-index:10}
 </style>
 <body>
 <div id="msg"></div>
+<nav id="toc"></nav>
+<div id="bar"><button id="bToc">目录</button><button id="bEdit">编辑</button><button id="bView">预览</button><button id="bSave">保存</button></div>
 <div id="pick">把 .md 文件拖到这里，或 <label>选文件<input type="file" accept=".md,.markdown,.txt,text/markdown" hidden></label></div>
 <article id="out"></article>
+<textarea id="ed" spellcheck="false"></textarea>
 
 <script>
 /**
@@ -3744,28 +3761,64 @@ globalThis["mermaid"] = globalThis.__esbuild_esm_mermaid_nm["mermaid"].default;
 </script>
 <script>
 mermaid.initialize({startOnLoad:false,securityLevel:'loose'});
+let SRC='',FNAME='md.md',RID=0;
 
-function readFile(f){const r=new FileReader();r.onload=()=>render(r.result);r.readAsText(f,'utf-8');}
+function readFile(f){FNAME=f.name;const r=new FileReader();r.onload=()=>render(r.result);r.readAsText(f,'utf-8');}
 
-async function render(src){
-  document.getElementById('pick').style.display='none';
-  const out=document.getElementById('out');
-  out.innerHTML=marked.parse(src.replace(/\r\n?/g,'\n'),{gfm:true});
-  document.title=(out.querySelector('h1')||{}).textContent||'MD Reader';
+function posKey(){return 'mdreader:'+(FNAME||'untitled');}
+function savePos(){if(document.body.classList.contains('edit'))return;try{const m=document.documentElement.scrollHeight-innerHeight;localStorage.setItem(posKey(),JSON.stringify({r:m>0?scrollY/m:0,t:Date.now()}));}catch(e){}}
+function restorePos(){try{const o=JSON.parse(localStorage.getItem(posKey())||'null');if(!o)return;const m=document.documentElement.scrollHeight-innerHeight;if(m>0)scrollTo(0,Math.round(o.r*m));}catch(e){}}
 
-  out.querySelectorAll('table').forEach(t=>{const w=document.createElement('div');w.className='tw';t.replaceWith(w);w.appendChild(t);});
+function buildToc(out){
+  const toc=document.getElementById('toc');toc.innerHTML='';
+  out.querySelectorAll('h1,h2,h3,h4').forEach((h,i)=>{
+    h.id='h'+i;
+    const a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent;a.className='l'+h.tagName[1];toc.appendChild(a);
+  });
+  document.body.classList.toggle('toc',toc.children.length>0);
+}
 
+const SVG_CACHE=new Map();
+async function renderMermaid(scope){
   const re=/^(mermaid|flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|gantt|pie|journey|mindmap|timeline|gitGraph|quadrantChart|requirementDiagram|C4Context|sankey|xychart)/;
-  const blocks=[...out.querySelectorAll('pre code')].filter(c=>re.test(c.textContent.trim()));
+  const blocks=[...scope.querySelectorAll('pre code')].filter(c=>re.test(c.textContent.trim()));
   const divs=blocks.map((c,i)=>{
     const d=document.createElement('div');d.className='mermaid';d.id='mm'+i;d.textContent=c.textContent;
     c.closest('pre').replaceWith(d);return d;
   });
   for(const d of divs){
-    try{const {svg}=await mermaid.render('svg-'+d.id+'-'+Math.random().toString(36).slice(2,7),d.textContent);d.innerHTML=svg;}
-    catch(e){d.className='err';d.textContent='Mermaid 渲染失败: '+(e.message||e);}
+    const code=d.textContent;
+    const id='svg-'+d.id+'-'+Math.random().toString(36).slice(2,7);
+    if(SVG_CACHE.has(code)){d.innerHTML=SVG_CACHE.get(code);continue;}
+    try{const {svg}=await mermaid.render(id,code);SVG_CACHE.set(code,svg);d.innerHTML=svg;}
+    catch(e){d.className='err';d.textContent='Mermaid 渲染失败: '+(e.message||e);document.getElementById('d'+id)?.remove();document.getElementById('i'+id)?.remove();}
   }
 }
+
+async function render(src,opts){
+  opts=opts||{};
+  SRC=src;const my=++RID;
+  const p=document.getElementById('pick');if(p)p.style.display='none';
+  if(!opts.keepEdit)document.body.classList.remove('edit');
+  const out=document.getElementById('out');
+  out.innerHTML=marked.parse(src.replace(/\r\n?/g,'\n'),{gfm:true});
+  document.title=(out.querySelector('h1')||{}).textContent||'MD Reader';
+  out.querySelectorAll('table').forEach(t=>{const w=document.createElement('div');w.className='tw';t.replaceWith(w);w.appendChild(t);});
+  buildToc(out);
+  await renderMermaid(out);
+  if(my!==RID)return;
+  if(opts.keepEdit)return;
+  restorePos();
+}
+
+const ed=document.getElementById('ed');
+document.getElementById('bToc').onclick=()=>document.body.classList.toggle('toc');
+document.getElementById('bEdit').onclick=()=>{ed.value=SRC;document.body.classList.add('edit');ed.focus();};
+document.getElementById('bView').onclick=()=>{document.body.classList.remove('edit');render(ed.value);};
+document.getElementById('bSave').onclick=()=>{const v=document.getElementById('ed').style.display==='block'?ed.value:SRC;const b=new Blob([v],{type:'text/markdown'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=FNAME;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+
+let tm=0;
+ed.addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>render(ed.value,{keepEdit:true}),300);});
 
 document.querySelector('input[type=file]').addEventListener('change',e=>{if(e.target.files[0])readFile(e.target.files[0]);});
 ['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='copy';document.body.classList.add('dragging');}));
@@ -3778,6 +3831,9 @@ document.addEventListener('drop',e=>{
   m.textContent='浏览器没有把文件内容交给页面'+(dt&&dt.types&&dt.types.length?'（只收到 '+[...dt.types].join(', ')+'）':'')+'。请点「选文件」打开；这是 Linux/GNOME 的拖放或浏览器问题，不是页面错误。';
   m.style.display='block';setTimeout(()=>m.style.display='none',8000);
 });
+let st=0;
+addEventListener('scroll',()=>{if(st)return;st=setTimeout(()=>{st=0;savePos();},250);},{passive:true});
+addEventListener('beforeunload',savePos);
 </script>
 </body>
 </html>
