@@ -1,29 +1,48 @@
 # md-reader
 
-单文件 Markdown 阅读器：下载 `md-reader.html`，双击打开，把 `.md` 文件拖进去（或点「选文件」）就能读。
+单文件 Markdown 阅读器：下载 `md-reader.html` 双击打开，把 `.md` 拖进去（或点「选文件」）就能读。全部依赖内联，离线可用。
 
-- Mermaid 图（flowchart / sequence / class / state / gantt / pie / mindmap / timeline 等）直接渲染成 SVG
-- 表格默认铺开：按内容宽度展开，窄屏时表格内部横向滚动，不挤压列
-- 全部内联（marked 15 + mermaid 11），离线可用，不依赖 CDN 和网络
-- 无暗色模式、无多余按钮，保持简单
+## 功能
+
+- **Markdown 渲染**：marked 15，支持 GFM（表格、删除线、任务列表等）
+- **Mermaid 图**：flowchart、sequence、class、state、gantt、pie、mindmap、timeline、gitGraph 等，直接渲染为 SVG；渲染失败只在原位显示错误，不影响其余内容
+- **表格**：默认铺满。放得下就按内容宽度展示（超宽时表格内部横向滚动）；**放不下就整表自动换行**，所有单元格内容完整可见，宽度变化时自动重算
+- **左侧目录**：h1–h4，可点击跳转，可收起；目录打开时正文在剩余区域居中
+- **正文宽度可调**：工具栏「宽」滑块 600–2000px，默认 980，选择会被记住
+- **编辑模式**：左源码（带 Markdown 语法高亮）右预览，输入后实时更新；Mermaid 有缓存不重复渲染
+- **滚动/光标同步**：编辑时源码与预览双向滚动同步（按标题锚点分段映射），点击或方向键移动光标时预览跟到对应行；进出编辑都停留在当前位置
+- **阅读位置记忆**：按文件名记在 `localStorage`（存滚动比例，改窗口大小后仍定位到同一处）
+- **深色模式**：跟随系统 `prefers-color-scheme` 自动切换配色与 Mermaid 主题
+- **拖放/选择文件打开**：支持 `input[type=file]` 与整页拖放；Linux/GNOME 等拖放传不来文件内容时会弹出提示（说明收到的 MIME 类型）并引导用「选文件」
+- **保存**：把当前内容另存为 `.md`（编辑中存编辑框内容，否则存原文）
+- 纯静态单文件、桌面浏览器使用
 
 ## 用法
 
-1. 下载 [`md-reader.html`](md-reader.html)（约 3.6 MB，因为内联了 mermaid）
-2. 双击用浏览器打开
-3. 把 `.md` 文件拖进页面，或点击「选文件」
-
-也可以直接在 GitHub 页面点 `md-reader.html` → Raw 然后另存，但更推荐下面的 curl：
-
 ```bash
-curl -LO https://raw.githubusercontent.com/Mike1917/md-reader/main/md-reader.html
+curl -LO https://raw.githubusercontent.com/Mike1917/md-reader/master/md-reader.html
 ```
+
+双击 `md-reader.html` 用浏览器打开，把 `.md` 文件拖进页面或点「选文件」。
+
+## 按钮
+
+| 按钮 | 作用 |
+|---|---|
+| 目录 | 显示/隐藏左侧目录 |
+| 编辑 | 进入左右分屏编辑，右侧实时预览 |
+| 预览 | 退出编辑回到整页阅读（未进入编辑时点击只会回到当前阅读位置） |
+| 保存 | 把当前内容另存为 `.md` |
+| 宽 | 调节正文最大宽度 600–2000px |
 
 ## 说明
 
-- 打开后标题会自动取文档第一个 `h1`
-- Mermaid 代码块渲染失败时，页面上会显示错误详情，其余内容照常显示
+- 打开后标签页标题自动取文档第一个 `h1`
+- 没有打开文档时点击任何按钮不会改变界面
 - 文件以 UTF-8 读取
+- 阅读位置、宽度设置存在浏览器本地，换浏览器/换文件名不共享
+- 用 Dark Reader 之类的扩展时，需在扩展设置里允许访问 `file://` 网址，或直接用内置的跟随系统暗色
+- 体积约 3.6 MB，绝大部分是内联的 mermaid；代码本身只有几 KB
 
 ## License
 
